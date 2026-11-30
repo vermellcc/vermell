@@ -1493,7 +1493,11 @@ TEST(ParserHardeningUnit, TokensAndCaseFoldingAreAsciiOnly) {
 
 TEST(ParserHardeningUnit, ParsingIgnoresTheProcessLocale) {
      struct RestoreLocale {
-         ~RestoreLocale() { std::setlocale(LC_CTYPE, "C"); }
+         const string previous = std::setlocale(LC_CTYPE, nullptr);
+         ~RestoreLocale() {
+             if (std::setlocale(LC_CTYPE, previous.c_str()) == nullptr)
+                 ADD_FAILURE() << "could not restore locale " << previous;
+         }
      } restore;
      int single_byte_locales = 0;
      for (const char* name : {"tr_TR.ISO-8859-9", "tr_TR.iso88599", "de_DE.ISO-8859-1", "de_DE.iso88591",
