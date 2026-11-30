@@ -515,7 +515,7 @@ class JsonStringBuilder {
 public:
     [[maybe_unused]] JsonStringBuilder(std::initializer_list<vermell::Json> items) {
         vermell::Json::object_t root;
-        auto it = items.begin();
+        const auto* it = items.begin();
         while (it != items.end()) {
             std::string key(it->as_string());
             vermell::Json value = nullptr;

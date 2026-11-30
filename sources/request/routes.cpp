@@ -10,10 +10,9 @@ bool Query::setCookie(const vermell::http::Cookie& cookie) noexcept {
         return false;
     try {
         auto value = cookie.str();
-        if (!value)
-            return false;
-        set_cookies_.push_back(std::move(*value));
-        return true;
+        if (value)
+            set_cookies_.push_back(std::move(*value));
+        return value.has_value();
     } catch (const std::exception&) {
         return false;
     }

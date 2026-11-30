@@ -28,9 +28,7 @@ public:
     // Typed conversion: params.get("id").as<int>() / as<double>() / as<bool>() ...
     template <class T>
     [[nodiscard]] T as(T fallback = {}) const {
-        if constexpr (std::is_same_v<T, string>) {
-            return value;
-        } else if constexpr (std::is_same_v<T, std::string_view>) {
+        if constexpr (std::is_same_v<T, string> || std::is_same_v<T, std::string_view>) {
             return value;
         } else if constexpr (std::is_same_v<T, const char*>) {
             return value.c_str();

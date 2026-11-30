@@ -251,9 +251,12 @@ namespace vermell {
                 return respond(403, "Vermell: forbidden path", vermell::mime::plain);
             case vermell::srender::ReadErr::TooLarge:
                 return respond(413, "Vermell: file too large", vermell::mime::plain);
-            default:
+            case vermell::srender::ReadErr::IoError:
                 return respond(500, "Vermell: internal error", vermell::mime::plain);
         }
+        // Fail closed: only Ok may reach the code that serves the file.
+        if (read.err != vermell::srender::ReadErr::Ok)
+            return respond(500, "Vermell: internal error", vermell::mime::plain);
 
         const std::string cache_control = cache_control_header();
         if (options_.cache) {
