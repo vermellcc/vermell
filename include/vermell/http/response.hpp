@@ -40,6 +40,14 @@ namespace vermell::http {
             return *this;
         }
 
+        Response& add(const std::string_view name, const std::string_view value) {
+            std::string safe_name = sanitize(name);
+            if (safe_name.empty())
+                return *this;
+            headers_.emplace_back(std::move(safe_name), sanitize(value));
+            return *this;
+        }
+
         Response& body(std::string content) {
             body_ = std::move(content);
             return *this;
