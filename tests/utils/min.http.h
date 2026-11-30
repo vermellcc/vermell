@@ -20,8 +20,8 @@ constexpr auto VHTTP_ERROR=-1;constexpr auto CURL_ERROR=-2;constexpr auto HTTP_S
 template<class...C>void screen(std::ostream&o,C const&...c){((o<<c),...);}
 template<typename A,class...L>struct VH{vector<L...>l;VH(std::initializer_list<L...>a):l(a){if(!l.empty()){for(auto&i:l)al.push_back(i);initial=true;}}bool initial{false};vector<A>al{};};
 using VHeaders=VH<string,string>;
-template<typename A,class...L>struct F{vector<L...>l;F(std::initializer_list<L...>a):l(a){}string t(){string d;size_t n=l.size();for(size_t i=0;i<n;i++){if(i)d+='&';d+=l[i];}return d;}};
-typedef F<string,string>POST,PUT,GET,DELETE;
+template<typename A,class...L>struct F{vector<L...>l;F(std::initializer_list<L...>a):l(a){}string t(){string d;size_t n=l.size();for(size_t i=0;i<n;i++){if(i!=0)d+='&';d+=l[i];}return d;}};
+using POST=F<string,string>;using PUT=F<string,string>;using GET=F<string,string>;using DELETE=F<string,string>;
 class HTTP{CURL*curl=nullptr;vector<CURLcode>pr;string URL{},r{};void prep(const string&u);CURLcode perform_with_retry();
 public:
 HTTP();explicit HTTP(string);~HTTP();HTTP(const HTTP&)=delete;HTTP&operator=(const HTTP&)=delete;
@@ -33,16 +33,16 @@ static curl_slist*makeVHeaders(const vector<string>&v);void setUrl(const string&
 };
 inline HTTP::HTTP(){curl=curl_easy_init();}
 inline HTTP::HTTP(string u):URL(std::move(u)){curl=curl_easy_init();}
-inline HTTP::~HTTP(){if(curl)curl_easy_cleanup(curl);}
+inline HTTP::~HTTP(){if(curl!=nullptr)curl_easy_cleanup(curl);}
 inline void HTTP::prep(const string&u){curl_easy_reset(curl);r.clear();curl_easy_setopt(curl,CURLOPT_URL,u.c_str());curl_easy_setopt(curl,CURLOPT_WRITEFUNCTION,cb);curl_easy_setopt(curl,CURLOPT_WRITEDATA,&r);}
 inline size_t HTTP::cb(const void*b,size_t s,size_t n,string*d){size_t x=s*n;try{d->append((const char*)b,x);}catch(std::bad_alloc&e){screen(std::clog,UTILS_ERROR,SYSTEM_DECORATOR,&e);}return x;}
 inline CURLcode HTTP::perform_with_retry(){CURLcode p=curl_easy_perform(curl);for(int attempt=0;attempt<200&&p==CURLE_COULDNT_CONNECT;++attempt){std::this_thread::sleep_for(std::chrono::milliseconds(5));p=curl_easy_perform(curl);}return p;}
 inline int HTTP::getSimple(const string&e){prep(e!=DEFAULT?URL+e:URL);curl_easy_setopt(curl,CURLOPT_HTTPGET,1L);auto p=perform_with_retry();pr.push_back(p);if(p!=CURLE_OK)screen(std::clog,UTILS_WARNING,CURL_DECORATOR,p);return HTTP_SUCCESS;}
-inline int HTTP::getBase(GET*f,const string&e,bool h,const VHeaders*b){string u=e!=DEFAULT?URL+e:URL;if(f)u+="?"+f->t();prep(u);curl_easy_setopt(curl,CURLOPT_HTTPGET,1L);curl_slist*l=nullptr;if(h){l=makeVHeaders(b->al);curl_easy_setopt(curl,CURLOPT_HTTPHEADER,l);}auto p=perform_with_retry();pr.push_back(p);if(l)curl_slist_free_all(l);if(p!=CURLE_OK)screen(std::clog,UTILS_WARNING,CURL_DECORATOR,p);return HTTP_SUCCESS;}
+inline int HTTP::getBase(GET*f,const string&e,bool h,const VHeaders*b){string u=e!=DEFAULT?URL+e:URL;if(f!=nullptr)u+="?"+f->t();prep(u);curl_easy_setopt(curl,CURLOPT_HTTPGET,1L);curl_slist*l=nullptr;if(h){l=makeVHeaders(b->al);curl_easy_setopt(curl,CURLOPT_HTTPHEADER,l);}auto p=perform_with_retry();pr.push_back(p);if(l!=nullptr)curl_slist_free_all(l);if(p!=CURLE_OK)screen(std::clog,UTILS_WARNING,CURL_DECORATOR,p);return HTTP_SUCCESS;}
 inline int HTTP::get(GET&f,const VHeaders&h,const string&e){return getBase(&f,e,true,&h);}
 inline int HTTP::getVHeaders(const VHeaders&h,const string&e){return getBase(nullptr,e,true,&h);}
 inline int HTTP::post(POST&f,const string&e,const string&t){prep(e!=DEFAULT?URL+e:URL);auto d=f.t();curl_easy_setopt(curl,CURLOPT_POSTFIELDS,d.c_str());curl_easy_setopt(curl,CURLOPT_CUSTOMREQUEST,t!=DEFAULT?t.c_str():(const char*)POST_t);auto p=perform_with_retry();pr.push_back(p);if(p!=CURLE_OK)screen(std::clog,UTILS_WARNING,CURL_DECORATOR,p);return HTTP_SUCCESS;}
-inline int HTTP::post(POST*f,const VHeaders&h,const string&e,const string&t){prep(e!=DEFAULT?URL+e:URL);string d;if(f){d=f->t();curl_easy_setopt(curl,CURLOPT_POSTFIELDS,d.c_str());}if(t!=DEFAULT)curl_easy_setopt(curl,CURLOPT_CUSTOMREQUEST,t.c_str());auto l=makeVHeaders(h.al);curl_easy_setopt(curl,CURLOPT_HTTPHEADER,l);auto p=perform_with_retry();pr.push_back(p);curl_slist_free_all(l);if(p!=CURLE_OK)screen(std::clog,UTILS_WARNING,CURL_DECORATOR,p);return HTTP_SUCCESS;}
+inline int HTTP::post(POST*f,const VHeaders&h,const string&e,const string&t){prep(e!=DEFAULT?URL+e:URL);string d;if(f!=nullptr){d=f->t();curl_easy_setopt(curl,CURLOPT_POSTFIELDS,d.c_str());}if(t!=DEFAULT)curl_easy_setopt(curl,CURLOPT_CUSTOMREQUEST,t.c_str());auto*l=makeVHeaders(h.al);curl_easy_setopt(curl,CURLOPT_HTTPHEADER,l);auto p=perform_with_retry();pr.push_back(p);curl_slist_free_all(l);if(p!=CURLE_OK)screen(std::clog,UTILS_WARNING,CURL_DECORATOR,p);return HTTP_SUCCESS;}
 inline int HTTP::postVHeaders(const VHeaders&h,const string&e){return post(nullptr,h,e,"POST");}
 inline int HTTP::postSimple(const string&e){prep(e!=DEFAULT?URL+e:URL);curl_easy_setopt(curl,CURLOPT_CUSTOMREQUEST,(const char*)POST_t);auto p=perform_with_retry();pr.push_back(p);if(p!=CURLE_OK)screen(std::clog,UTILS_WARNING,CURL_DECORATOR,p);return HTTP_SUCCESS;}
 inline int HTTP::put(PUT&f,const string&e){return post(f,e!=DEFAULT?e:"",PUT_TYPE);}
@@ -53,7 +53,7 @@ inline int HTTP::custom(POST&f,const string&t,const string&e){return post(f,e!=D
 inline int HTTP::custom(POST&f,const VHeaders&h,const string&t,const string&e){return post(&f,h,e!=DEFAULT?e:"",t);}
 inline void HTTP::setUrl(const string&u){URL=u;}
 inline int HTTP::setVHeaders(const VHeaders&h){return h.initial?HTTP_SUCCESS:UTILS_USER_ERROR;}
-inline curl_slist*HTTP::makeVHeaders(const vector<string>&v){curl_slist*l=nullptr;for(auto&i:v)l=curl_slist_append(l,i.c_str());return l;}
+inline curl_slist*HTTP::makeVHeaders(const vector<string>&v){curl_slist*l=nullptr;for(const auto&i:v)l=curl_slist_append(l,i.c_str());return l;}
 inline string HTTP::Response()const{return r;}
 inline string HTTP::without(string t,char k){for(auto&i:t)if(i==k)i=0;return t;}
 inline string HTTP::genPerfomList(){int m{};for(auto&i:pr)m+=i;return std::to_string(m);}

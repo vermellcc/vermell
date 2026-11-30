@@ -46,14 +46,8 @@ class TestSuite : public ::testing::Test {
 
   protected:
 
-    static string expected_default;
-
-     static void SetUpTestCase(){
-        expected_default = "success";
-     }
+    static inline const string expected_default{"success"};
 };
-
-string TestSuite::expected_default;
 
 
 #endif //HEADERS_H
