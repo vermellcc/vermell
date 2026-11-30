@@ -48,6 +48,21 @@ if (TESTING)
 
     target_link_libraries(main CURL::libcurl)
 
+    # Compile-fail checks: taking a view from a temporary param_box must be
+    # rejected with the static_assert message (it would dangle otherwise).
+    foreach (view_type IN ITEMS "std::string_view" "const char*")
+        string(MAKE_C_IDENTIFIER "${view_type}" view_id)
+        set(snippet "${CMAKE_BINARY_DIR}/compile_fail/param_box_${view_id}.cpp")
+        file(WRITE "${snippet}"
+             "#include \"vermell/request/parameters.hpp\"\n"
+             "int main() { auto v = param_box(\"id\", \"42\").as<${view_type}>(); return static_cast<int>(sizeof v); }\n")
+        add_test(NAME param_box_rejects_temporary_${view_id}
+                 COMMAND ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only
+                         -I${PROJECT_SOURCE_DIR}/include "${snippet}")
+        set_tests_properties(param_box_rejects_temporary_${view_id} PROPERTIES
+                             PASS_REGULAR_EXPRESSION "on a temporary box would")
+    endforeach ()
+
 endif ()
 
 option(VERMELL_FUZZ "Build the libFuzzer harnesses for the parsers" OFF)

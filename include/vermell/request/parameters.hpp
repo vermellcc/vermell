@@ -27,7 +27,25 @@ public:
 
     // Typed conversion: params.get("id").as<int>() / as<double>() / as<bool>() ...
     template <class T>
-    [[nodiscard]] T as(T fallback = {}) const {
+    [[nodiscard]] T as(T fallback = {}) const& {
+        return convert<T>(std::move(fallback));
+    }
+
+    // get(), param() and operator[] return the box by value: a view taken
+    // from that temporary would dangle as soon as the expression ends.
+    template <class T>
+    [[nodiscard]] T as(T fallback = {}) const&& {
+        static_assert(!std::is_same_v<T, std::string_view> && !std::is_same_v<T, const char*>,
+                      "param_box::as<std::string_view / const char*>() on a temporary box would "
+                      "dangle: use as<std::string>(), or store the box in a variable first");
+        return convert<T>(std::move(fallback));
+    }
+
+    [[nodiscard]] bool empty() const noexcept { return value.empty(); }
+
+private:
+    template <class T>
+    [[nodiscard]] T convert(T fallback) const {
         if constexpr (std::is_same_v<T, string> || std::is_same_v<T, std::string_view>) {
             return value;
         } else if constexpr (std::is_same_v<T, const char*>) {
@@ -45,11 +63,10 @@ public:
                 return out;
             return fallback;
         } else {
-            static_assert(std::is_arithmetic_v<T>, "param_box::as<T> supports string, string_view and arithmetic types");
+            static_assert(std::is_arithmetic_v<T>, "param_box::as<T> supports std::string, std::string_view, const char*, bool and "
+                          "arithmetic types (spelled without const/volatile)");
         }
     }
-
-    [[nodiscard]] bool empty() const noexcept { return value.empty(); }
 };
 
 
