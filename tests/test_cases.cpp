@@ -366,6 +366,27 @@ TEST_F(TestSuite, TestMimeTypes) {
  }
 
 
+TEST_F(TestSuite, TestResponseAddKeepsRepeatedHeaders) {
+     const string wire = vermell::http::Response{}
+                             .add("Set-Cookie", "a=1")
+                             .add("Set-Cookie", "b=2")
+                             .str();
+
+     EXPECT_NE(wire.find("Set-Cookie: a=1\r\n"), string::npos);
+     EXPECT_NE(wire.find("Set-Cookie: b=2\r\n"), string::npos);
+     EXPECT_LT(wire.find("a=1"), wire.find("b=2"));
+ }
+
+TEST_F(TestSuite, TestResponseSetStillReplaces) {
+     const string wire = vermell::http::Response{}
+                             .set("X-App", "one")
+                             .set("x-app", "two")
+                             .str();
+
+     EXPECT_EQ(wire.find("one"), string::npos);
+     EXPECT_NE(wire.find("X-App: two\r\n"), string::npos);
+ }
+
 TEST_F(TestSuite, TestResponseBuilder) {
      const string wire = vermell::http::Response{}
                              .status(404)
@@ -511,6 +532,16 @@ TEST(SecureRenderUnit, ResponseHeaderInjectionStripped) {
      EXPECT_EQ(wire.find("Name: v"), string::npos);
      EXPECT_NE(wire.find("X-Safe: ok\r\n"), string::npos);
      EXPECT_NE(wire.find("X-Weird: v\r\n"), string::npos);
+}
+
+TEST(SecureRenderUnit, ResponseAddHeaderInjectionStripped) {
+     const string wire = vermell::http::Response{}
+                             .add("Set-Cookie", "a=1\r\nX-Injected: evil")
+                             .add("X-Bad\r\nName", "v")
+                             .str();
+     EXPECT_EQ(wire.find("X-Injected"), string::npos);
+     EXPECT_EQ(wire.find("Name: v"), string::npos);
+     EXPECT_NE(wire.find("Set-Cookie: a=1\r\n"), string::npos);
 }
 
 TEST(SecureRenderUnit, GuardRouteEscapesJsonMessage) {
