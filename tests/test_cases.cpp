@@ -1352,7 +1352,10 @@ TEST(SecurityRegression, UploadedFileSaveToRejectsAbsolutePaths) {
      f.field = "x"; f.filename = "f.txt"; f.content = "DATA";
 
      EXPECT_FALSE(f.save_to("/etc/passwd"));         // POSIX absolute
-     EXPECT_FALSE(f.save_to(R"(\server\share\f)"));  // UNC absolute
+     EXPECT_FALSE(f.save_to(R"(\server\share\f)"));  // rooted with a backslash
+     EXPECT_FALSE(f.save_to(R"(\\server\share\f)")); // UNC absolute
+     EXPECT_FALSE(f.save_to("//server/share/f"));    // UNC absolute, '/'
+     EXPECT_FALSE(f.save_to(R"(\\?\C:\f)"));         // Win32 device path
      EXPECT_FALSE(f.save_to("C:\\windows\\f.txt"));  // Windows drive
      EXPECT_FALSE(f.save_to("c:/windows/f.txt"));    // Windows drive, '/'
      EXPECT_FALSE(f.save_to("uploads/../evil"));     // traversal
