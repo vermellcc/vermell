@@ -112,6 +112,18 @@ Param_t Request::getHeaders() {
     return nuevo;
 }
 
+std::optional<string> Request::cookie(const std::string_view name) const {
+    string joined;
+    for (const auto& [hname, hvalue] : _headers) {
+        if (!vermell::http::detail::iequals(hname, "Cookie"))
+            continue;
+        if (!joined.empty())
+            joined += "; ";
+        joined += hvalue;
+    }
+    return vermell::http::Cookie::find(vermell::http::Cookie::parse(joined), name);
+}
+
 Param_t Request::getParameters() {
     Param_t nuevo;
     try {

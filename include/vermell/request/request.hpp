@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "parameters.hpp"
+#include "../http/cookie.hpp"
 #include "../http/message.hpp"
 #include "../util/sysprocess.h"
 
@@ -34,6 +35,7 @@ public:
     [[nodiscard]] inline size_t total_headers() const { return _headers.size(); }
     [[nodiscard]] Param_t getParameters();
     [[nodiscard]] Param_t getHeaders();
+    [[nodiscard]] std::optional<string> cookie(std::string_view name) const;
 
     inline void clear_parameters() noexcept {
         _parameters.clear();
