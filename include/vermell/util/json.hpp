@@ -23,6 +23,7 @@
 //   const vermell::Json* id = body->at("id");            // nullptr when absent
 //
 
+#include <array>
 #include <cctype>
 #include <charconv>
 #include <cmath>
@@ -157,7 +158,7 @@ namespace vermell {
         std::variant<std::nullptr_t, bool, std::int64_t, double, std::string, array_t, object_t> value_{nullptr};
 
         static void escape_string(const std::string_view text, std::string& out) {
-            constexpr char HEX[] = "0123456789abcdef";
+            constexpr std::string_view HEX = "0123456789abcdef";
             out += '"';
             for (const char ch : text) {
                 const auto c = static_cast<unsigned char>(ch);
@@ -172,8 +173,8 @@ namespace vermell {
                     default:
                         if (c < 0x20) { // remaining control chars: \u00XX
                             out += "\\u00";
-                            out += HEX[c >> 4];
-                            out += HEX[c & 0x0F];
+                            out += HEX[c / 16u];
+                            out += HEX[c % 16u];
                         } else {
                             out += static_cast<char>(c); // UTF-8 passes through
                         }
@@ -191,9 +192,9 @@ namespace vermell {
                     out += std::get<bool>(value_) ? "true" : "false";
                     return;
                 case Type::Int: {
-                    char buf[20]; // int64 needs at most 19 digits + sign
-                    const auto res = std::to_chars(buf, buf + sizeof buf, std::get<std::int64_t>(value_));
-                    out.append(buf, res.ptr);
+                    std::array<char, 20> buf{}; // int64 needs at most 19 digits + sign
+                    const auto res = std::to_chars(buf.data(), buf.data() + buf.size(), std::get<std::int64_t>(value_));
+                    out.append(buf.data(), res.ptr);
                     return;
                 }
                 case Type::Double: {
@@ -202,10 +203,10 @@ namespace vermell {
                         out += "null";
                         return;
                     }
-                    char buf[32];
-                    const auto res = std::to_chars(buf, buf + sizeof buf, d, std::chars_format::general);
+                    std::array<char, 32> buf{};
+                    const auto res = std::to_chars(buf.data(), buf.data() + buf.size(), d, std::chars_format::general);
                     if (res.ec == std::errc{})
-                        out.append(buf, res.ptr);
+                        out.append(buf.data(), res.ptr);
                     else
                         out += "null";
                     return;

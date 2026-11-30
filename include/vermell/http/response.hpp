@@ -2,6 +2,7 @@
 #define VERMELL_HTTP_RESPONSE_HPP
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <string>
 #include <string_view>
@@ -187,10 +188,10 @@ namespace vermell::http {
 
         template <class T>
         static void append_number(std::string& out, const T value) {
-            char buf[24];
-            const auto [ptr, ec] = std::to_chars(buf, buf + sizeof buf, value);
+            std::array<char, 24> buf{};
+            const auto [ptr, ec] = std::to_chars(buf.data(), buf.data() + buf.size(), value);
             if (ec == std::errc{})
-                out.append(buf, ptr - buf);
+                out.append(buf.data(), ptr);
         }
 
         int code_ = 200;
