@@ -133,8 +133,8 @@ void RequestIO::Dispatch(const int notice) const {
             continue;
         }
 
-        if (event_mask & (EPOLLERR | EPOLLHUP | EPOLLRDHUP)) {
-            if (event_mask & EPOLLIN)
+        if ((event_mask & (EPOLLERR | EPOLLHUP | EPOLLRDHUP)) != 0) {
+            if ((event_mask & EPOLLIN) != 0)
                 HandleReadable(event_fd);
             if (has_pending(event_fd)) {
                 close(event_fd);
@@ -145,7 +145,7 @@ void RequestIO::Dispatch(const int notice) const {
             continue;
         }
 
-        if (event_mask & EPOLLIN)
+        if ((event_mask & EPOLLIN) != 0)
             HandleReadable(event_fd);
     }
 

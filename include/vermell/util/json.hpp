@@ -69,9 +69,9 @@ namespace vermell {
         Json(array_t v) : value_(std::move(v)) {}
         Json(object_t v) : value_(std::move(v)) {}
 
-        static Json array(std::initializer_list<Json> items) { return Json(array_t(items)); }
+        static Json array(std::initializer_list<Json> items) { return {array_t(items)}; }
         static Json object(std::initializer_list<std::pair<std::string, Json>> items) {
-            return Json(object_t(items));
+            return {object_t(items)};
         }
 
         // ---- inspection ----------------------------------------------------
