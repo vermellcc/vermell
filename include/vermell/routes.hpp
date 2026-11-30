@@ -196,8 +196,8 @@ class Query {
     [[nodiscard]] param_box param(const string& name) const {
         for (const auto& [k, v] : route_params_)
             if (k == name)
-                return param_box(k, v);
-        return param_box(name, string{});
+                return {k, v};
+        return {name, string{}};
     }
     [[nodiscard]] Param_t params() const {
         Param_t p;

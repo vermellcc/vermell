@@ -41,5 +41,7 @@ param_box Param_t::get(const string& param){
 string Param_t::value_or(const std::string_view name, string fallback) const {
     const auto item = std::find_if(_list.begin(), _list.end(),
                                    [&](const auto& iter) { return iter.first == name; });
-    return item != _list.end() ? item->second : std::move(fallback);
+    if (item != _list.end())
+        return item->second;
+    return fallback;
 }

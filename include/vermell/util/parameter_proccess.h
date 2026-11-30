@@ -25,6 +25,7 @@ constexpr auto RAW_TARGET = "data=";
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "../request/request.hpp"
 #include "../http/message.hpp"
@@ -49,7 +50,7 @@ public:
    [[nodiscard]] static string findContenType(const string&);
    [[nodiscard]] static string selectPerType(const string &,const string&, bool&);
    [[nodiscard]] static std::pair<string, string> route_refactor(const string&);
-   [[nodiscard]] static string trim(string);
+   [[nodiscard]] static string trim(std::string_view);
 };
 
 #endif //PARAM_PROCESSING_HPP

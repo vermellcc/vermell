@@ -222,7 +222,7 @@ namespace vermell::http {
         // Hard cap on a single header line (request line included): a 64 KiB
         // field is beyond any real client and bounds per-line memory no
         // matter how large max_request_size is configured.
-        static constexpr size_t MAX_HEADER_LINE = 64 * 1024;
+        static constexpr size_t MAX_HEADER_LINE = size_t{64} * 1024;
 
         std::string method;        // GET, POST, ...
         std::string target;        // raw request target, e.g. /index?id=2
