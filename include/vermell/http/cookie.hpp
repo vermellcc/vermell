@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace vermell::http {
 
@@ -17,6 +18,10 @@ namespace vermell::http {
         static constexpr size_t MAX_NAME_VALUE_BYTES = 4096;
         static constexpr size_t MAX_ATTRIBUTE_BYTES  = 1024;
         static constexpr std::chrono::seconds MAX_AGE_LIMIT{400LL * 24 * 60 * 60};
+        static constexpr size_t MAX_HEADER_BYTES = 16384;
+        static constexpr size_t MAX_COOKIES      = 180;
+
+        using Pairs = std::vector<std::pair<std::string, std::string>>;
 
         Cookie(std::string name, std::string value)
             : name_(std::move(name)), value_(std::move(value)) {}
@@ -74,7 +79,55 @@ namespace vermell::http {
             return out;
         }
 
+        [[nodiscard]] static Pairs parse(const std::string_view header) {
+            Pairs out;
+            if (header.size() > MAX_HEADER_BYTES)
+                return out;
+
+            size_t pos = 0;
+            while (pos <= header.size()) {
+                const size_t semi = header.find(';', pos);
+                const std::string_view pair = trim(header.substr(pos, semi == std::string_view::npos ? semi : semi - pos));
+                const size_t eq = pair.find('=');
+                if (eq != std::string_view::npos) {
+                    const std::string_view name  = trim(pair.substr(0, eq));
+                    const std::string_view value = trim(pair.substr(eq + 1));
+                    const bool fits = name.size() + value.size() <= MAX_NAME_VALUE_BYTES;
+                    if (fits && is_token(name) && is_cookie_value(value)) {
+                        if (out.size() == MAX_COOKIES)
+                            return {};
+                        out.emplace_back(name, value);
+                    }
+                }
+                if (semi == std::string_view::npos)
+                    break;
+                pos = semi + 1;
+            }
+            return out;
+        }
+
+        [[nodiscard]] static std::optional<std::string> find(const Pairs& cookies, const std::string_view name) {
+            std::optional<std::string> found;
+            for (const auto& [n, v] : cookies) {
+                if (n != name)
+                    continue;
+                if (found)
+                    return std::nullopt;
+                found = v;
+            }
+            return found;
+        }
+
     private:
+        static std::string_view trim(std::string_view s) noexcept {
+            const auto ows = [](const char c) { return c == ' ' || c == '\t'; };
+            while (!s.empty() && ows(s.front()))
+                s.remove_prefix(1);
+            while (!s.empty() && ows(s.back()))
+                s.remove_suffix(1);
+            return s;
+        }
+
         static constexpr bool is_alnum(const unsigned char c) noexcept {
             return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
         }
