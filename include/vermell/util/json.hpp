@@ -52,6 +52,9 @@ namespace vermell {
         Json(std::nullptr_t) : value_(nullptr) {}
         Json(const bool v) : value_(v) {}
 
+        template <class T, std::enable_if_t<!std::is_same_v<std::remove_cv_t<T>, char>, int> = 0>
+        Json(T*) = delete;
+
         template <class T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool>, int> = 0>
         Json(const T v) : value_(static_cast<std::int64_t>(v)) {}
 

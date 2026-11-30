@@ -13,7 +13,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <thread>
+#include <type_traits>
 
 
  TEST_F(TestSuite, TestBaseOne) {
@@ -759,6 +761,26 @@ TEST(JsonUnit, SerializesEmptyContainersAndInt64) {
      const auto big = vermell::Json::parse("9223372036854775808");
      ASSERT_TRUE(big.has_value());
      EXPECT_TRUE(big->is_double());
+}
+
+TEST(JsonUnit, PointersDoNotBecomeBool) {
+     static_assert(!std::is_constructible_v<vermell::Json, int*>);
+     static_assert(!std::is_constructible_v<vermell::Json, void*>);
+     static_assert(!std::is_constructible_v<vermell::Json, const std::string*>);
+     static_assert(!std::is_constructible_v<vermell::Json, const char8_t*>);
+     static_assert(!std::is_constructible_v<vermell::Json, void (*)()>);
+     static_assert(!std::is_constructible_v<vermell::Json, std::unique_ptr<int>>);
+     EXPECT_TRUE(vermell::Json("x").is_string());
+     std::string mutable_str = "y";
+     EXPECT_TRUE(vermell::Json(mutable_str.data()).is_string());
+}
+
+TEST(JsonUnit, BoolLikeValuesStillBecomeBool) {
+     const std::vector<bool> flags{true};
+     const std::atomic<bool> flag{false};
+     EXPECT_EQ(vermell::Json(true).dump(), "true");
+     EXPECT_EQ(vermell::Json(flags[0]).dump(), "true");
+     EXPECT_EQ(vermell::Json(flag.load()).dump(), "false");
 }
 
 TEST(JsonUnit, EscapesStrings) {
