@@ -7,6 +7,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 using vermell::http::Cookie;
@@ -25,11 +26,11 @@ public:
         if (getrandom(bytes.data(), bytes.size(), 0) != static_cast<ssize_t>(bytes.size()))
             return std::nullopt;
 
-        constexpr char HEX[] = "0123456789abcdef";
+        constexpr std::string_view HEX = "0123456789abcdef";
         std::string token;
         for (const unsigned char b : bytes) {
-            token += HEX[b >> 4];
-            token += HEX[b & 0x0F];
+            token += HEX[b / 16u];
+            token += HEX[b % 16u];
         }
         std::lock_guard lock(mutex_);
         active_.emplace(token, std::chrono::steady_clock::now() + SESSION_TTL);
