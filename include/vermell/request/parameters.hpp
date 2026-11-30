@@ -97,8 +97,9 @@ struct utility_t {
     //     results never materialize a temporary std::string.
     //   - `status` is a plain int: no string round-trips at the call sites.
     //
-    // Every header is forwarded to Response::set, which strips CR/LF, so a
-    // tainted value can never split the response (header injection).
+    // Every header is forwarded to Response::set, which drops non-token names
+    // and cuts values at the first control character, so a tainted header can
+    // never split the response (header injection).
     [[nodiscard]] static vermell::http::WireResponse prepare(string body,
                                                              const std::string_view type,
                                                              const std::string_view headers,

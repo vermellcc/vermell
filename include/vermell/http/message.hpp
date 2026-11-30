@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <charconv>
-#include <cctype>
 #include <fstream>
 #include <optional>
 #include <string>
@@ -71,8 +70,16 @@ namespace vermell::http {
 
     namespace detail {
 
-        [[nodiscard]] inline char ascii_lower(const char c) noexcept {
-            return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        [[nodiscard]] constexpr char ascii_lower(const char c) noexcept {
+            return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
+        }
+
+        [[nodiscard]] constexpr bool ascii_digit(const char c) noexcept {
+            return c >= '0' && c <= '9';
+        }
+
+        [[nodiscard]] constexpr bool ascii_alnum(const char c) noexcept {
+            return ascii_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
         }
 
         [[nodiscard]] inline bool iequals(const std::string_view a, const std::string_view b) noexcept {
@@ -678,8 +685,7 @@ namespace vermell::http {
             if (s.empty())
                 return false;
             for (const char c : s) {
-                const auto u = static_cast<unsigned char>(c);
-                if (!(std::isalnum(u) || c == '!' || c == '#' || c == '$' || c == '%'
+                if (!(detail::ascii_alnum(c) || c == '!' || c == '#' || c == '$' || c == '%'
                       || c == '&' || c == '\'' || c == '*' || c == '+' || c == '-'
                       || c == '.' || c == '^' || c == '_' || c == '`' || c == '|' || c == '~'))
                     return false;
@@ -699,9 +705,9 @@ namespace vermell::http {
 
         static bool is_valid_version(const std::string_view v) noexcept {
             return v.size() == 8 && v.starts_with("HTTP/")
-                && std::isdigit(static_cast<unsigned char>(v[5]))
+                && detail::ascii_digit(v[5])
                 && v[6] == '.'
-                && std::isdigit(static_cast<unsigned char>(v[7]));
+                && detail::ascii_digit(v[7]);
         }
 
         // Request line of a head.
@@ -722,8 +728,8 @@ namespace vermell::http {
                 return false;
             const char major = v[h + 5];
             const char minor = v[h + 7];
-            if (!std::isdigit(static_cast<unsigned char>(major)) || v[h + 6] != '.'
-                || !std::isdigit(static_cast<unsigned char>(minor)))
+            if (!detail::ascii_digit(major) || v[h + 6] != '.'
+                || !detail::ascii_digit(minor))
                 return false;
             // Character comparisons only: keeps -Wstrict-overflow quiet and
             // is equivalent to (major,minor) >= (1,1) for digit chars.

@@ -108,11 +108,9 @@ string HTTP_QUERY::trim(string target){
     // Edge-only trim: the legacy code erased EVERY whitespace character,
     // which silently turned malformed values into valid-looking ones
     // ("text/ html" -> "text/html") for legacy content-type comparisons.
-    const auto first = std::find_if_not(target.begin(), target.end(),
-                                        [](const unsigned char c) { return std::isspace(c) != 0; });
-    if (first == target.end())
+    constexpr std::string_view WS = " \t\n\v\f\r";
+    const size_t first = target.find_first_not_of(WS);
+    if (first == string::npos)
         return {};
-    const auto last = std::find_if_not(target.rbegin(), target.rend(),
-                                       [](const unsigned char c) { return std::isspace(c) != 0; }).base();
-    return string(first, last);
+    return target.substr(first, target.find_last_not_of(WS) - first + 1);
 }
