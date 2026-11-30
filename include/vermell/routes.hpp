@@ -168,10 +168,15 @@ class Query {
 
     string response {"default"}, headers, guardMsg{};
     vermell::http::WireResponse last;
+    vector<string> set_cookies_{};
+
+    [[nodiscard]] vermell::http::WireResponse respond(string body, std::string_view type, int status = 200) const;
     // Route parameters captured by a parameterized route ("/users/:id").
     std::vector<std::pair<string, string>> route_params_{};
 
     public:
+    static constexpr size_t MAX_SET_COOKIES = 32;
+
     Query()  = default;
     ~Query() = default;
 
@@ -209,9 +214,12 @@ class Query {
     [[nodiscard]] long    getTimeKey()  const noexcept;
     [[nodiscard]] string  getGuardMsg() const noexcept;
 
-    [[maybe_unused]] void    setHeaders(HEADERS) noexcept;
-    [[maybe_unused]] void    setHeaders(const string&) noexcept;
+    [[maybe_unused]] bool    setHeaders(HEADERS) noexcept;
+    [[maybe_unused]] bool    setHeaders(const string&) noexcept;
     [[maybe_unused]] void    guard(const long&, string custom_msg="") noexcept;
+
+    [[nodiscard]] bool setCookie(const vermell::http::Cookie&) noexcept;
+    [[nodiscard]] bool clearCookie(const string& name, const string& path = "/") noexcept;
 
     //  PARAMS:  CONTENT OPTIONAL CALLBACK
 

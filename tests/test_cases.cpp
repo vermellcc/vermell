@@ -1076,6 +1076,33 @@ static string raw_exchange(const uint16_t port, const string& bytes) {
      return response;
 }
 
+TEST_F(TestSuite, TestCookiesOverTheWire) {
+     Router router;
+     const uint16_t port = free_port();
+     router.setPort(port);
+     router.get("/", {
+         [&](Query &http) {
+             if (!http.setCookie(vermell::http::Cookie("__Host-sid", "new")))
+                 return http.send("rejected", 500);
+             http.next();
+         },
+         [&](Query &http) {
+             const auto theme = http.body.cookie("theme");
+             const auto sid   = http.body.cookie("sid");
+             http.send(theme.value_or("none") + "|" + sid.value_or("ambiguous"));
+         }
+     });
+
+     ISOLATE( router.listenOne(); )
+     const string res = raw_exchange(port,
+         "GET / HTTP/1.1\r\nHost: x\r\nCookie: theme=dark; sid=a\r\nCookie: sid=b\r\nConnection: close\r\n\r\n");
+     isolate_method.get();
+
+     EXPECT_NE(res.find("HTTP/1.1 200 OK\r\n"), string::npos);
+     EXPECT_NE(res.find("\r\nSet-Cookie: __Host-sid=new; Path=/; Secure; HttpOnly; SameSite=Lax\r\n"), string::npos);
+     EXPECT_TRUE(res.ends_with("dark|ambiguous"));
+}
+
 TEST_F(TestSuite, TestConflictingContentLengthRejected) {
      Router router;
      const uint16_t port_8100 = free_port();
