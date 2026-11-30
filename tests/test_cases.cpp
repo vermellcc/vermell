@@ -2089,3 +2089,19 @@ TEST(SecurityRegression, StaticMountHidesDotfiles) {
 
      fs::remove_all(root);
 }
+
+// Views come only from a box that outlives them; temporaries still convert to
+// owning and arithmetic types. (as<view>() on a temporary is a compile error,
+// checked by the param_box_rejects_temporary_* CTest entries.)
+TEST(ParamBox, ViewsFromAnLvalueBoxPointIntoIt) {
+     const param_box box{"id", "42"};
+     const std::string_view view = box.as<std::string_view>();
+     EXPECT_EQ(view, "42");
+     EXPECT_EQ(view.data(), box.value.data());
+     EXPECT_EQ(box.as<const char*>(), box.value.c_str());
+
+     EXPECT_EQ(param_box("id", "42").as<int>(), 42);
+     EXPECT_EQ(param_box("id", "nope").as<int>(7), 7);
+     EXPECT_EQ(param_box("id", "x").as<string>(), "x");
+     EXPECT_TRUE(param_box("flag", "yes").as<bool>());
+}
