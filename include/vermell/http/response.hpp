@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <charconv>
-#include <cctype>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -26,25 +25,23 @@ namespace vermell::http {
         }
 
         Response& set(const std::string_view name, const std::string_view value) {
-            const std::string safe_name  = sanitize(name);
-            const std::string safe_value = sanitize(value);
-            if (safe_name.empty())
+            if (!is_token(name))
                 return *this;
+            std::string safe_value = sanitize(value);
             for (auto& [hname, hvalue] : headers_) {
-                if (iequals(hname, safe_name)) {
-                    hvalue = safe_value;
+                if (iequals(hname, name)) {
+                    hvalue = std::move(safe_value);
                     return *this;
                 }
             }
-            headers_.emplace_back(safe_name, safe_value);
+            headers_.emplace_back(std::string(name), std::move(safe_value));
             return *this;
         }
 
         Response& add(const std::string_view name, const std::string_view value) {
-            std::string safe_name = sanitize(name);
-            if (safe_name.empty())
+            if (!is_token(name))
                 return *this;
-            headers_.emplace_back(std::move(safe_name), sanitize(value));
+            headers_.emplace_back(std::string(name), sanitize(value));
             return *this;
         }
 
@@ -154,12 +151,23 @@ namespace vermell::http {
         }
 
     private:
+        static constexpr char ascii_lower(const char c) noexcept {
+            return (c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c;
+        }
+
         static bool iequals(const std::string_view a, const std::string_view b) noexcept {
             return a.size() == b.size()
                 && std::equal(a.begin(), a.end(), b.begin(), [](const char x, const char y) {
-                       return std::tolower(static_cast<unsigned char>(x))
-                            == std::tolower(static_cast<unsigned char>(y));
+                       return ascii_lower(x) == ascii_lower(y);
                    });
+        }
+
+        static bool is_token(const std::string_view s) noexcept {
+            constexpr std::string_view extra = "!#$%&'*+-.^_`|~";
+            return !s.empty() && std::all_of(s.begin(), s.end(), [&](const char c) {
+                return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || extra.find(c) != std::string_view::npos;
+            });
         }
 
         static std::string sanitize(const std::string_view in) {
