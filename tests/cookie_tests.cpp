@@ -1,5 +1,6 @@
 #include "../include/vermell/http/cookie.hpp"
 #include "../include/vermell/request/request.hpp"
+#include "../include/vermell/routes.hpp"
 
 #include <gtest/gtest.h>
 
@@ -229,4 +230,67 @@ TEST(RequestCookie, DuplicateAcrossHeadersIsAmbiguous) {
 
 TEST(RequestCookie, NoCookieHeader) {
     EXPECT_EQ(with_headers({{"Host", "x"}}).cookie("sid"), std::nullopt);
+}
+
+namespace {
+
+    size_t count(const std::string& haystack, const std::string& needle) {
+        size_t n = 0;
+        for (size_t pos = haystack.find(needle); pos != std::string::npos; pos = haystack.find(needle, pos + 1))
+            ++n;
+        return n;
+    }
+
+}
+
+TEST(QueryCookie, SetCookieReachesTheResponseHead) {
+    Query q;
+    EXPECT_TRUE(q.setCookie(Cookie("sid", "abc")));
+    EXPECT_TRUE(q.clearCookie("old"));
+    q.send("ok");
+    const std::string head = q.takeData().head;
+    EXPECT_NE(head.find("Set-Cookie: sid=abc; Path=/; Secure; HttpOnly; SameSite=Lax\r\n"), std::string::npos);
+    EXPECT_NE(head.find("Set-Cookie: old=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax\r\n"), std::string::npos);
+}
+
+TEST(QueryCookie, InvalidCookieIsRejected) {
+    Query q;
+    EXPECT_FALSE(q.setCookie(Cookie("sid", "a\r\nX-Evil: 1")));
+    EXPECT_FALSE(q.setCookie(Cookie("sid", "v").same_site(SameSite::None).secure(false)));
+    EXPECT_FALSE(q.clearCookie("bad name"));
+    EXPECT_FALSE(q.clearCookie("sid", "no-slash"));
+    q.send("ok");
+    const std::string head = q.takeData().head;
+    EXPECT_EQ(head.find("Set-Cookie"), std::string::npos);
+    EXPECT_EQ(head.find("X-Evil"), std::string::npos);
+}
+
+TEST(QueryCookie, SetCookieAfterSendIsRejected) {
+    Query q;
+    q.send("ok");
+    EXPECT_FALSE(q.setCookie(Cookie("late", "v")));
+    EXPECT_EQ(q.takeData().head.find("late"), std::string::npos);
+}
+
+TEST(QueryCookie, LimitPerResponse) {
+    Query q;
+    for (size_t i = 0; i < Query::MAX_SET_COOKIES; ++i)
+        EXPECT_TRUE(q.setCookie(Cookie("c" + std::to_string(i), "v")));
+    EXPECT_FALSE(q.setCookie(Cookie("overflow", "v")));
+    q.send("ok");
+    const std::string head = q.takeData().head;
+    EXPECT_EQ(count(head, "Set-Cookie: "), Query::MAX_SET_COOKIES);
+    EXPECT_EQ(head.find("overflow"), std::string::npos);
+}
+
+TEST(QueryCookie, EveryResponseKindCarriesCookies) {
+    Query a;
+    EXPECT_TRUE(a.setCookie(Cookie("k", "v")));
+    a.json("{}", 201);
+    EXPECT_NE(a.takeData().head.find("Set-Cookie: k=v;"), std::string::npos);
+
+    Query b;
+    EXPECT_TRUE(b.setCookie(Cookie("k", "v")));
+    b.html("<p></p>");
+    EXPECT_NE(b.takeData().head.find("Set-Cookie: k=v;"), std::string::npos);
 }

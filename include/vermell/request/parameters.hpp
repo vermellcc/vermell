@@ -101,10 +101,13 @@ struct utility_t {
     [[nodiscard]] static vermell::http::WireResponse prepare(string body,
                                                              const std::string_view type,
                                                              const std::string_view headers,
-                                                             const int status = 200) {
+                                                             const int status = 200,
+                                                             const vector<string>& set_cookies = {}) {
         vermell::http::Response response;
         response.status(status).type(type);
         apply_headers(response, headers);
+        for (const auto& cookie : set_cookies)
+            response.add("Set-Cookie", cookie);
         response.body(std::move(body));
 
         vermell::http::WireResponse out;
