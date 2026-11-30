@@ -74,7 +74,7 @@ TEST(CookieBuilder, EmptyAndQuotedValues) {
     EXPECT_TRUE(Cookie("n", "\"\"").valid());
     EXPECT_FALSE(Cookie("n", "\"").valid());
     EXPECT_FALSE(Cookie("n", "\"abc").valid());
-    EXPECT_FALSE(Cookie("n", "\"a\"b\"").valid());
+    EXPECT_FALSE(Cookie("n", R"("a"b")").valid());
     EXPECT_FALSE(Cookie("", "v").valid());
 }
 

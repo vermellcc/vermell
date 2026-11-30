@@ -7,6 +7,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <clocale>
@@ -595,7 +596,7 @@ TEST(SecureRenderUnit, GuardRouteEscapesJsonMessage) {
      const vermell::http::WireResponse w = utility_t::guard_route(5, "wait\"; injected:\"yes");
      const string wire = w.head + w.body;
      EXPECT_EQ(wire.find("injected:\"yes"), string::npos);
-     EXPECT_NE(wire.find("wait\\\"; injected:\\\"yes"), string::npos);
+     EXPECT_NE(wire.find(R"(wait\"; injected:\"yes)"), string::npos);
 }
 
 TEST(SecureRenderUnit, ReadBoundedAcceptsExactlyMaxBytes) {
@@ -787,7 +788,7 @@ TEST(JsonUnit, EscapesStrings) {
      EXPECT_EQ(vermell::Json("a\"b\\c").dump(), R"("a\"b\\c")");
      EXPECT_EQ(vermell::Json("line\nnext\ttab").dump(), R"("line\nnext\ttab")");
      // remaining control chars become \u00XX
-     EXPECT_EQ(vermell::Json(string("x\1y", 3)).dump(), "\"x\\u0001y\"");
+     EXPECT_EQ(vermell::Json(string("x\1y", 3)).dump(), R"("x\u0001y")");
 }
 
 TEST(JsonUnit, TypedAccessAndLookup) {
@@ -1130,12 +1131,12 @@ static string raw_exchange(const uint16_t port, const string& bytes) {
      ::shutdown(fd, SHUT_WR); // half-close: no more bytes will come
 
      string response;
-     char buf[4096];
+     std::array<char, 4096> buf{};
      for (;;) {
-         const ssize_t n = ::recv(fd, buf, sizeof(buf), 0);
+         const ssize_t n = ::recv(fd, buf.data(), buf.size(), 0);
          if (n <= 0)
              break;
-         response.append(buf, static_cast<size_t>(n));
+         response.append(buf.data(), static_cast<size_t>(n));
      }
      ::close(fd);
      return response;
@@ -1351,7 +1352,10 @@ TEST(SecurityRegression, UploadedFileSaveToRejectsAbsolutePaths) {
      f.field = "x"; f.filename = "f.txt"; f.content = "DATA";
 
      EXPECT_FALSE(f.save_to("/etc/passwd"));         // POSIX absolute
-     EXPECT_FALSE(f.save_to("\\server\\share\\f"));  // UNC absolute
+     EXPECT_FALSE(f.save_to(R"(\server\share\f)"));  // rooted with a backslash
+     EXPECT_FALSE(f.save_to(R"(\\server\share\f)")); // UNC absolute
+     EXPECT_FALSE(f.save_to("//server/share/f"));    // UNC absolute, '/'
+     EXPECT_FALSE(f.save_to(R"(\\?\C:\f)"));         // Win32 device path
      EXPECT_FALSE(f.save_to("C:\\windows\\f.txt"));  // Windows drive
      EXPECT_FALSE(f.save_to("c:/windows/f.txt"));    // Windows drive, '/'
      EXPECT_FALSE(f.save_to("uploads/../evil"));     // traversal
@@ -1530,7 +1534,7 @@ TEST(ParserHardeningUnit, TokensAndCaseFoldingAreAsciiOnly) {
 
 TEST(ParserHardeningUnit, ParsingIgnoresTheProcessLocale) {
      struct RestoreLocale {
-         const string previous = std::setlocale(LC_CTYPE, nullptr);
+         string previous = std::setlocale(LC_CTYPE, nullptr);
          ~RestoreLocale() {
              if (std::setlocale(LC_CTYPE, previous.c_str()) == nullptr)
                  ADD_FAILURE() << "could not restore locale " << previous;
@@ -1999,8 +2003,8 @@ TEST(SecurityRegression, WhitespaceBeforeColonIsRejected) {
 // CVE-2022-35256, CVE-2024-27982
 TEST(SecurityRegression, ControlCharsInHeaderValueAreRejected) {
      EXPECT_EQ(Msg::inspect([] {
-                                 static constexpr char raw[] = "GET / HTTP/1.1\r\nHost: x\r\nX-A: a\0b\r\n\r\n";
-                                 return string(raw, sizeof raw - 1);
+                                 using namespace std::string_literals;
+                                 return "GET / HTTP/1.1\r\nHost: x\r\nX-A: a\0b\r\n\r\n"s;
                             }()).framing,
                Framing::BadRequest);
      EXPECT_EQ(Msg::inspect("GET / HTTP/1.1\r\nHost: x\r\nX-A: a\rb\r\n\r\n").framing,
