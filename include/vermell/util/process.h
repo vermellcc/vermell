@@ -22,17 +22,19 @@ namespace vermell {
 
     class Process {
     public:
-        const std::string exec_path;  // absolute path of the running executable
-        const std::string exec_name;  // executable file name
-        const std::string pwd;        // directory containing the executable
-        const std::string cwd;        // working directory the process was launched from
-        const std::string hostname;   // machine host name
-        const std::string username;   // user that owns the process
-        const std::string platform;   // "linux"
-        const std::string arch;       // "x86_64", "aarch64", "arm", "i386", ...
-        const pid_t pid;              // process id
-        const pid_t ppid;             // parent process id
-        const std::vector<std::string> argv; // command line arguments
+        // Read-only: the only instance is a static const object reached
+        // through a const reference (vermell::process).
+        std::string exec_path;  // absolute path of the running executable
+        std::string exec_name;  // executable file name
+        std::string pwd;        // directory containing the executable
+        std::string cwd;        // working directory the process was launched from
+        std::string hostname;   // machine host name
+        std::string username;   // user that owns the process
+        std::string platform;   // "linux"
+        std::string arch;       // "x86_64", "aarch64", "arm", "i386", ...
+        pid_t pid;              // process id
+        pid_t ppid;             // parent process id
+        std::vector<std::string> argv; // command line arguments
 
         Process(const Process&) = delete;
         Process& operator=(const Process&) = delete;
