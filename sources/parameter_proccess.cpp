@@ -88,7 +88,7 @@ string HTTP_QUERY::findContenType(const string &text) {
     if (content_type.empty())
         return STR_ERR;
 
-    return trim(string(content_type));
+    return trim(content_type);
 }
 
 
@@ -98,19 +98,19 @@ string HTTP_QUERY::get_params(const string &target){
         return NOT_PARAMS;
 
     const size_t end = target.find(' ', start);
-    const string params = target.substr(start + 1, end == string::npos ? end : end - start - 1);
+    string params = target.substr(start + 1, end == string::npos ? end : end - start - 1);
     if (params.empty())
         return NOT_PARAMS;
     return params;
 }
 
-string HTTP_QUERY::trim(string target){
+string HTTP_QUERY::trim(const std::string_view target){
     // Edge-only trim: the legacy code erased EVERY whitespace character,
     // which silently turned malformed values into valid-looking ones
     // ("text/ html" -> "text/html") for legacy content-type comparisons.
     constexpr std::string_view WS = " \t\n\v\f\r";
     const size_t first = target.find_first_not_of(WS);
-    if (first == string::npos)
+    if (first == std::string_view::npos)
         return {};
-    return target.substr(first, target.find_last_not_of(WS) - first + 1);
+    return string(target.substr(first, target.find_last_not_of(WS) - first + 1));
 }

@@ -272,7 +272,7 @@ void Server::sendResponse(const string& head, const string& body) const {
                pfd.fd = fd;
                pfd.events = POLLOUT;
 
-               if (poll(&pfd, 1, wait_ms) > 0 && (pfd.revents & POLLOUT))
+               if (poll(&pfd, 1, wait_ms) > 0 && (pfd.revents & POLLOUT) != 0)
                     continue;
           }
 

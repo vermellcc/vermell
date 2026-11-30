@@ -17,17 +17,13 @@ using std::string;
 using std::vector;
 
 class param_box {
-    std::pair<string, string> _body;
-
 public:
     string name;
     string value;
 
     param_box(string, string);
-    explicit param_box(std::pair<string, string> content) : _body(content) {
-        name  = std::move(content.first);
-        value = std::move(content.second);
-    }
+    explicit param_box(std::pair<string, string> content)
+        : name(std::move(content.first)), value(std::move(content.second)) {}
 
     // Typed conversion: params.get("id").as<int>() / as<double>() / as<bool>() ...
     template <class T>
@@ -119,7 +115,7 @@ struct utility_t {
     }
 
     [[maybe_unused]] static vermell::http::WireResponse guard_route(
-        const std::chrono::duration<double>::rep seconds, string msg = "") {
+        const std::chrono::duration<double>::rep seconds, const std::string_view msg = {}) {
 
         string body = R"lit({"message":")lit"
             + string(not msg.empty()

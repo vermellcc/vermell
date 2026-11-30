@@ -99,7 +99,7 @@ bool vermell::Environment::load(const std::string& path) {
     auto parsed = parse_env(file);
     std::unique_lock lock(mutex_);
     for (auto& [key, value] : parsed)
-        values_[std::move(key)] = std::move(value);
+        values_[key] = std::move(value);
     path_ = path;
     return true;
 }
