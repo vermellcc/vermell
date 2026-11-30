@@ -22,6 +22,7 @@ Every server listens on `http://localhost:8080` unless it says otherwise.
 | [middlewares](middlewares/main.cpp) | Middleware chains and `web.next()`. |
 | [callbacks](callbacks/main.cpp) | Post-response callbacks and per-response status codes. |
 | [headers](headers/main.cpp) | Reading request headers and setting response headers (`HEADERS`, `setHeaders`). |
+| [cookies](cookies/main.cpp) | Secure session cookies: `web.setCookie(Cookie(...))`, `web.clearCookie()`, `body.cookie()` with a server-side session store. `__Host-` cookies need HTTPS or `localhost`. |
 | [simple-json](simple-json/main.cpp) | Building and parsing JSON with the `vermell::Json` DOM (native types, escaping, strict parser); legacy `JSON_s` facade. |
 | [files](files/main.cpp) | Serving files: `readFile` with explicit type and `file()` with auto-detected MIME. |
 | [static](static/main.cpp) | Static directory mounts with `router.staticX()`: serve a Vue/React/Angular `dist` folder (SPA fallback, cache headers, ETag/304) plus a classic prefix mount. |
