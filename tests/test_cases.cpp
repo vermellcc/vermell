@@ -9,6 +9,8 @@
 
 #include <atomic>
 #include <chrono>
+#include <clocale>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <thread>
@@ -547,11 +549,16 @@ TEST(SecureRenderUnit, ResponseRejectsNonTokenHeaderNames) {
      EXPECT_NE(ok.find("Set-Cookie: c=1\r\n"), string::npos);
 }
 
-TEST(SecureRenderUnit, ResponseHeaderNameAcceptsOnlyTchar) {
+static bool is_ascii_tchar(const int b) {
      const string extra = "!#$%&'*+-.^_`|~";
+     return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+         || (b > 0 && b < 0x80 && extra.find(static_cast<char>(b)) != string::npos);
+}
+
+TEST(SecureRenderUnit, ResponseHeaderNameAcceptsOnlyTchar) {
      for (int b = 0; b < 256; ++b) {
          const char c = static_cast<char>(b);
-         const bool tchar = std::isalnum(b) != 0 ? b < 0x80 : extra.find(c) != string::npos;
+         const bool tchar = is_ascii_tchar(b);
          const string wire = vermell::http::Response{}.add(string("X") + c + "Y", "v").str();
          EXPECT_EQ(wire.find("Y: v\r\n") != string::npos, tchar) << "byte " << b;
      }
@@ -1431,6 +1438,81 @@ TEST(ParserHardeningUnit, GiantRequestLineRejected) {
      const string wire = "GET /" + string(70000, 'a') + " HTTP/1.1\r\nHost: x\r\n\r\n";
      EXPECT_FALSE(Msg::parse(wire).has_value());
      EXPECT_EQ(Msg::inspect(wire).framing, Framing::BadRequest);
+}
+
+
+static void expect_ascii_only_parsing() {
+     for (int b = 0; b < 256; ++b) {
+         const char c = static_cast<char>(b);
+         const string name = string("X") + c + "Y";
+         const string header = "GET / HTTP/1.1\r\nHost: x\r\n" + name + ": v\r\n\r\n";
+         const auto parsed = Msg::parse(header);
+         if (b == ':') {
+             ASSERT_TRUE(parsed.has_value());
+             EXPECT_EQ(parsed->header("X"), "Y: v");
+             EXPECT_FALSE(parsed->has_header(name));
+         } else if (is_ascii_tchar(b)) {
+             ASSERT_TRUE(parsed.has_value()) << "header byte " << b;
+             EXPECT_EQ(parsed->header(name), "v") << "header byte " << b;
+         } else {
+             EXPECT_FALSE(parsed.has_value()) << "header byte " << b;
+             EXPECT_EQ(Msg::inspect(header).framing, Framing::BadRequest) << "header byte " << b;
+         }
+
+         const string method = string("G") + c + "T / HTTP/1.1\r\nHost: x\r\n\r\n";
+         EXPECT_EQ(Msg::parse(method).has_value(), is_ascii_tchar(b)) << "method byte " << b;
+     }
+
+     const string upper = "POST / HTTP/1.1\r\nHOST: x\r\nTRANSFER-ENCODING: CHUNKED\r\n\r\n"
+                          "5\r\nhello\r\n0\r\n\r\n";
+     EXPECT_EQ(Msg::inspect(upper).framing, Framing::Complete);
+     const auto chunked = Msg::parse(upper);
+     ASSERT_TRUE(chunked.has_value());
+     EXPECT_EQ(chunked->body, "hello");
+     EXPECT_EQ(chunked->header("host"), "x");
+
+     const string lower = "POST / HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\n\r\n"
+                          "2\r\nhi\r\n0\r\n\r\n";
+     EXPECT_EQ(Msg::inspect(lower).framing, Framing::Complete);
+     const auto lower_chunked = Msg::parse(lower);
+     ASSERT_TRUE(lower_chunked.has_value());
+     EXPECT_EQ(lower_chunked->body, "hi");
+     EXPECT_EQ(lower_chunked->header("TRANSFER-ENCODING"), "chunked");
+     EXPECT_EQ(lower_chunked->header("Transfer-Encoding"), "chunked");
+
+     EXPECT_EQ(Msg::inspect("POST / HTTP/1.1\r\nHost: x\r\nCONTENT-LENGTH: 5\r\ncontent-length: 6\r\n\r\n").framing,
+               Framing::BadRequest);
+     EXPECT_FALSE(Msg::parse("GET / HTTP/1.1\r\nHOST: a\r\nhost: b\r\n\r\n").has_value());
+     EXPECT_FALSE(Msg::parse("GET / HTTP/\xb9.1\r\nHost: x\r\n\r\n").has_value());
+     EXPECT_FALSE(Msg::parse("GET / HTTP/1.\xb9\r\nHost: x\r\n\r\n").has_value());
+}
+
+TEST(ParserHardeningUnit, TokensAndCaseFoldingAreAsciiOnly) {
+     expect_ascii_only_parsing();
+}
+
+TEST(ParserHardeningUnit, ParsingIgnoresTheProcessLocale) {
+     struct RestoreLocale {
+         const string previous = std::setlocale(LC_CTYPE, nullptr);
+         ~RestoreLocale() {
+             if (std::setlocale(LC_CTYPE, previous.c_str()) == nullptr)
+                 ADD_FAILURE() << "could not restore locale " << previous;
+         }
+     } restore;
+     int single_byte_locales = 0;
+     for (const char* name : {"tr_TR.ISO-8859-9", "tr_TR.iso88599", "de_DE.ISO-8859-1", "de_DE.iso88591",
+                              "en_US.ISO-8859-1", "en_US.iso88591"}) {
+         if (std::setlocale(LC_CTYPE, name) == nullptr || MB_CUR_MAX != 1)
+             continue;
+         ++single_byte_locales;
+         SCOPED_TRACE(string("locale ") + std::setlocale(LC_CTYPE, nullptr));
+         expect_ascii_only_parsing();
+     }
+     if (single_byte_locales > 0)
+         return;
+     if (std::getenv("VERMELL_REQUIRE_SINGLE_BYTE_LOCALE") != nullptr)
+         FAIL() << "no single-byte (ISO-8859) locale is installed";
+     GTEST_SKIP() << "no single-byte (ISO-8859) locale is installed";
 }
 
 TEST(SecureRenderUnit, DefaultJailBlocksAbsolutePaths) {
