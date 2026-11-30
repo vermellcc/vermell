@@ -10,15 +10,15 @@
 namespace {
 
     void send_best_effort(const int fd, const vermell::http::WireResponse& response) {
-        iovec iov[2];
+        std::array<iovec, 2> iov{};
         iov[0].iov_base = const_cast<char*>(response.head.data());
         iov[0].iov_len = response.head.size();
         iov[1].iov_base = const_cast<char*>(response.body.data());
         iov[1].iov_len = response.body.size();
 
         msghdr msg{};
-        msg.msg_iov = iov;
-        msg.msg_iovlen = 2;
+        msg.msg_iov = iov.data();
+        msg.msg_iovlen = iov.size();
         const ssize_t written = ::sendmsg(fd, &msg, MSG_NOSIGNAL | MSG_DONTWAIT);
         (void)written;
     }

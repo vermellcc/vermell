@@ -1,3 +1,4 @@
+#include <array>
 #include <memory>
 #include <poll.h>
 #include <chrono>
@@ -222,16 +223,16 @@ void Server::sendResponse(const string& head, const string& body) const {
           return;
 
      const int fd = socket_id;
-     const char* bufs[2] = { head.data(), body.data() };
-     size_t lens[2] = { head.size(), body.size() };
+     std::array<const char*, 2> bufs{ head.data(), body.data() };
+     std::array<size_t, 2> lens{ head.size(), body.size() };
      size_t done = 0;
      const size_t total = lens[0] + lens[1];
      const auto deadline = std::chrono::steady_clock::now() + response_timeout_;
 
      while (done < total) {
-          iovec iov[2];
-          int count = 0;
-          for (int i = 0; i < 2; ++i) {
+          std::array<iovec, 2> iov{};
+          size_t count = 0;
+          for (size_t i = 0; i < bufs.size(); ++i) {
                if (lens[i] == 0)
                     continue;
                iov[count].iov_base = const_cast<char*>(bufs[i]);
@@ -240,14 +241,14 @@ void Server::sendResponse(const string& head, const string& body) const {
           }
 
           msghdr msg{};
-          msg.msg_iov = iov;
-          msg.msg_iovlen = static_cast<size_t>(count);
+          msg.msg_iov = iov.data();
+          msg.msg_iovlen = count;
 
           const ssize_t bytes_send = sendmsg(fd, &msg, MSG_NOSIGNAL);
           if (bytes_send > 0) {
                done += static_cast<size_t>(bytes_send);
                size_t consumed = static_cast<size_t>(bytes_send);
-               for (int i = 0; i < 2 && consumed > 0; ++i) {
+               for (size_t i = 0; i < lens.size() && consumed > 0; ++i) {
                     const size_t take = std::min(consumed, lens[i]);
                     lens[i] -= take;
                     bufs[i] += take;

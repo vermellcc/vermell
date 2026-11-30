@@ -76,10 +76,10 @@ namespace vermell::srender {
         std::string out;
         out.reserve(static_cast<size_t>(st.st_size));
 
-        char chunk[16384];
+        std::array<char, 16384> chunk;
         size_t total = 0;
         for (;;) {
-            const ssize_t n = ::read(fd, chunk, sizeof(chunk));
+            const ssize_t n = ::read(fd, chunk.data(), chunk.size());
             if (n < 0) {
                 if (errno == EINTR)
                     continue;
@@ -93,7 +93,7 @@ namespace vermell::srender {
                 ::close(fd);
                 return {ReadErr::TooLarge, {}};
             }
-            out.append(chunk, static_cast<size_t>(n));
+            out.append(chunk.data(), static_cast<size_t>(n));
         }
 
         ::close(fd);

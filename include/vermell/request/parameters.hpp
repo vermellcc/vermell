@@ -182,7 +182,7 @@ private:
     // guard message can carry '"' or control characters and must never
     // break out of the {"message":"..."} envelope.
     static std::string json_escape(const std::string_view in) {
-        constexpr char HEX[] = "0123456789abcdef";
+        constexpr std::string_view HEX = "0123456789abcdef";
         std::string out;
         out.reserve(in.size());
         for (const char ch : in) {
@@ -197,8 +197,8 @@ private:
                 default:
                     if (const auto c = static_cast<unsigned char>(ch); c < 0x20) {
                         out += "\\u00";
-                        out += HEX[c >> 4];
-                        out += HEX[c & 0x0F];
+                        out += HEX[c / 16u];
+                        out += HEX[c % 16u];
                     } else {
                         out += ch;
                     }
