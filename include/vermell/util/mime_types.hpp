@@ -9,7 +9,6 @@
 #include <string_view>
 #include <unordered_map>
 #include <algorithm>
-#include <cctype>
 
 namespace vermell::mime {
 
@@ -153,7 +152,7 @@ namespace vermell::mime {
         std::string ext;
         ext.reserve(filename.size() - dot - 1);
         for (const char c : filename.substr(dot + 1))
-            ext.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+            ext.push_back((c >= 'A' && c <= 'Z') ? static_cast<char>(c + ('a' - 'A')) : c);
 
         const auto& types = detail::table();
         const auto it = types.find(ext);
