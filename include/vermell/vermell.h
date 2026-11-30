@@ -9,6 +9,7 @@
 #include "util/process.h"
 #include "util/environment.h"
 #include "util/static_files.h"
+#include "http/cookie.hpp"
 #include <chrono>
 #include <limits>
 #include <memory>
