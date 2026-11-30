@@ -1,9 +1,13 @@
 #include "../include/vermell/http/cookie.hpp"
+#include "../include/vermell/request/request.hpp"
 
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <initializer_list>
 #include <string>
+#include <utility>
+#include <vector>
 
 using vermell::http::Cookie;
 using vermell::http::SameSite;
@@ -136,4 +140,93 @@ TEST(CookieBuilder, HostPrefix) {
     EXPECT_FALSE(Cookie("__Host-sid", "v").path("/app").valid());
     EXPECT_FALSE(Cookie("__Host-sid", "v").domain("example.com").valid());
     EXPECT_FALSE(Cookie("__HOST-sid", "v").domain("example.com").valid());
+}
+
+namespace {
+
+    Cookie::Pairs pairs(std::initializer_list<std::pair<const char*, const char*>> list) {
+        Cookie::Pairs out;
+        for (const auto& [n, v] : list)
+            out.emplace_back(n, v);
+        return out;
+    }
+
+    Request with_headers(std::vector<std::pair<std::string, std::string>> headers) {
+        Request r;
+        r.setHeaders(std::move(headers));
+        return r;
+    }
+
+}
+
+TEST(CookieParser, BasicPairs) {
+    EXPECT_EQ(Cookie::parse("a=1; b=2"), pairs({{"a", "1"}, {"b", "2"}}));
+    EXPECT_EQ(Cookie::parse("a=1;b=2"), pairs({{"a", "1"}, {"b", "2"}}));
+    EXPECT_EQ(Cookie::parse(" \ta = 1 ;\tb=2 "), pairs({{"a", "1"}, {"b", "2"}}));
+    EXPECT_EQ(Cookie::parse(""), Cookie::Pairs{});
+}
+
+TEST(CookieParser, ValuesAreKeptVerbatim) {
+    EXPECT_EQ(Cookie::parse("a=\"x\"; b=; c=x=y"), pairs({{"a", "\"x\""}, {"b", ""}, {"c", "x=y"}}));
+}
+
+TEST(CookieParser, MalformedPairsAreDropped) {
+    EXPECT_EQ(Cookie::parse("novalue; =nameless; a b=1; ok=1"), pairs({{"ok", "1"}}));
+    EXPECT_EQ(Cookie::parse("a=has space; b=x,y; c=x\\y; d=\"q; e=1"), pairs({{"e", "1"}}));
+    EXPECT_EQ(Cookie::parse(std::string("a=x\0y; b=1", 10)), pairs({{"b", "1"}}));
+    EXPECT_EQ(Cookie::parse("a=\xc3\xa9; b=1"), pairs({{"b", "1"}}));
+    EXPECT_EQ(Cookie::parse(";;; ; a=1 ;;"), pairs({{"a", "1"}}));
+}
+
+TEST(CookieParser, LimitsRejectTheWholeHeader) {
+    std::string many;
+    for (size_t i = 0; i < Cookie::MAX_COOKIES; ++i)
+        many += "c" + std::to_string(i) + "=v; ";
+    EXPECT_EQ(Cookie::parse(many).size(), Cookie::MAX_COOKIES);
+    EXPECT_TRUE(Cookie::parse(many + "extra=v").empty());
+
+    const std::string big = "a=1" + std::string(Cookie::MAX_HEADER_BYTES - 3, ' ');
+    EXPECT_EQ(Cookie::parse(big).size(), 1U);
+    EXPECT_TRUE(Cookie::parse(big + " ").empty());
+}
+
+TEST(CookieParser, OversizedPairIsDropped) {
+    const std::string fits = "a=" + std::string(Cookie::MAX_NAME_VALUE_BYTES - 1, 'x');
+    EXPECT_EQ(Cookie::parse(fits + "; b=1").size(), 2U);
+    EXPECT_EQ(Cookie::parse(fits + "x; b=1"), pairs({{"b", "1"}}));
+}
+
+TEST(CookieParser, FindRejectsAmbiguousNames) {
+    const auto jar = Cookie::parse("sid=attacker; other=1; sid=victim");
+    EXPECT_EQ(Cookie::find(jar, "sid"), std::nullopt);
+    EXPECT_EQ(Cookie::find(jar, "other"), "1");
+    EXPECT_EQ(Cookie::find(jar, "missing"), std::nullopt);
+}
+
+TEST(CookieParser, NamesAreCaseSensitive) {
+    const auto jar = Cookie::parse("SID=a; sid=b");
+    EXPECT_EQ(Cookie::find(jar, "SID"), "a");
+    EXPECT_EQ(Cookie::find(jar, "sid"), "b");
+}
+
+TEST(RequestCookie, ReadsFromCookieHeader) {
+    const Request r = with_headers({{"Host", "x"}, {"cookie", "sid=abc; theme=dark"}});
+    EXPECT_EQ(r.cookie("sid"), "abc");
+    EXPECT_EQ(r.cookie("theme"), "dark");
+    EXPECT_EQ(r.cookie("none"), std::nullopt);
+}
+
+TEST(RequestCookie, MergesRepeatedCookieHeaders) {
+    const Request r = with_headers({{"Cookie", "a=1"}, {"Cookie", "b=2"}});
+    EXPECT_EQ(r.cookie("a"), "1");
+    EXPECT_EQ(r.cookie("b"), "2");
+}
+
+TEST(RequestCookie, DuplicateAcrossHeadersIsAmbiguous) {
+    const Request r = with_headers({{"Cookie", "sid=a"}, {"Cookie", "sid=b"}});
+    EXPECT_EQ(r.cookie("sid"), std::nullopt);
+}
+
+TEST(RequestCookie, NoCookieHeader) {
+    EXPECT_EQ(with_headers({{"Host", "x"}}).cookie("sid"), std::nullopt);
 }
