@@ -1509,8 +1509,23 @@ static void expect_ascii_only_parsing() {
      EXPECT_FALSE(Msg::parse("GET / HTTP/1.\xb9\r\nHost: x\r\n\r\n").has_value());
 }
 
+static void expect_ascii_only_case_folding() {
+     EXPECT_EQ(vermell::mime::of("photo.GIF"), "image/gif");
+     EXPECT_EQ(vermell::mime::of("favicon.ICO"), "image/x-icon");
+     for (int b = 0x80; b < 256; ++b) {
+         const string ext = string("G") + static_cast<char>(b) + "F";
+         EXPECT_EQ(vermell::mime::of("photo." + ext), vermell::mime::DEFAULT_MIME) << "byte " << b;
+     }
+     vermell::environment.set("VERMELL_TEST_ASCII_FLAG", "TRUE");
+     EXPECT_TRUE(vermell::environment.get_as<bool>("VERMELL_TEST_ASCII_FLAG", false));
+     vermell::environment.set("VERMELL_TEST_ASCII_FLAG", "Off");
+     EXPECT_FALSE(vermell::environment.get_as<bool>("VERMELL_TEST_ASCII_FLAG", true));
+     vermell::environment.unset("VERMELL_TEST_ASCII_FLAG");
+}
+
 TEST(ParserHardeningUnit, TokensAndCaseFoldingAreAsciiOnly) {
      expect_ascii_only_parsing();
+     expect_ascii_only_case_folding();
 }
 
 TEST(ParserHardeningUnit, ParsingIgnoresTheProcessLocale) {
@@ -1529,6 +1544,7 @@ TEST(ParserHardeningUnit, ParsingIgnoresTheProcessLocale) {
          ++single_byte_locales;
          SCOPED_TRACE(string("locale ") + std::setlocale(LC_CTYPE, nullptr));
          expect_ascii_only_parsing();
+         expect_ascii_only_case_folding();
      }
      if (single_byte_locales > 0)
          return;
