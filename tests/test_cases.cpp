@@ -531,7 +531,43 @@ TEST(SecureRenderUnit, ResponseHeaderInjectionStripped) {
      EXPECT_EQ(wire.find("X-Injected"), string::npos);
      EXPECT_EQ(wire.find("Name: v"), string::npos);
      EXPECT_NE(wire.find("X-Safe: ok\r\n"), string::npos);
-     EXPECT_NE(wire.find("X-Weird: v\r\n"), string::npos);
+     EXPECT_EQ(wire.find("X-Weird"), string::npos);
+}
+
+TEST(SecureRenderUnit, ResponseRejectsNonTokenHeaderNames) {
+     for (const string& name : {string("Set-Cookie\r"), string("Set-Cookie\x01x"), string("Set-Cookie\x7f"),
+                                string("Set-Cookie\0", 11), string(" Set-Cookie"), string("Set-Cookie "),
+                                string("Set Cookie"), string("Set-Cookie:"), string("X\xc3\xa9"), string("")}) {
+         const string wire = vermell::http::Response{}.set(name, "a=1").add(name, "b=2").str();
+         EXPECT_EQ(wire.find("a=1"), string::npos);
+         EXPECT_EQ(wire.find("b=2"), string::npos);
+     }
+     const string ok = vermell::http::Response{}.set("X-Token_Name.1~", "v").add("Set-Cookie", "c=1").str();
+     EXPECT_NE(ok.find("X-Token_Name.1~: v\r\n"), string::npos);
+     EXPECT_NE(ok.find("Set-Cookie: c=1\r\n"), string::npos);
+}
+
+TEST(SecureRenderUnit, ResponseHeaderNameAcceptsOnlyTchar) {
+     const string extra = "!#$%&'*+-.^_`|~";
+     for (int b = 0; b < 256; ++b) {
+         const char c = static_cast<char>(b);
+         const bool tchar = std::isalnum(b) != 0 ? b < 0x80 : extra.find(c) != string::npos;
+         const string wire = vermell::http::Response{}.add(string("X") + c + "Y", "v").str();
+         EXPECT_EQ(wire.find("Y: v\r\n") != string::npos, tchar) << "byte " << b;
+     }
+}
+
+TEST(SecureRenderUnit, ResponseHeaderCaseFoldIsAscii) {
+     const string wire = vermell::http::Response{}
+                             .set("CONTENT-LENGTH", "1")
+                             .set("CONNECTION", "close")
+                             .set("X-CONTENT-TYPE-OPTIONS", "nosniff")
+                             .body("x")
+                             .str();
+     EXPECT_EQ(wire.find("Content-Length:"), string::npos);
+     EXPECT_EQ(wire.find("Connection: keep-alive"), string::npos);
+     EXPECT_EQ(wire.find("X-Content-Type-Options:"), string::npos);
+     EXPECT_NE(wire.find("CONTENT-LENGTH: 1\r\n"), string::npos);
 }
 
 TEST(SecureRenderUnit, ResponseAddHeaderInjectionStripped) {
