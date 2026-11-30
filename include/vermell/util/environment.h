@@ -17,7 +17,6 @@
 #ifndef VERMELL_ENVIRONMENT_H
 #define VERMELL_ENVIRONMENT_H
 
-#include <cctype>
 #include <cstddef>
 #include <shared_mutex>
 #include <sstream>
@@ -30,7 +29,8 @@ namespace vermell {
     namespace detail {
         inline std::string to_lower(std::string value) {
             for (auto& c : value)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                if (c >= 'A' && c <= 'Z')
+                    c = static_cast<char>(c + ('a' - 'A'));
             return value;
         }
     } // namespace detail
