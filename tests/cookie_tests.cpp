@@ -294,3 +294,39 @@ TEST(QueryCookie, EveryResponseKindCarriesCookies) {
     b.html("<p></p>");
     EXPECT_NE(b.takeData().head.find("Set-Cookie: k=v;"), std::string::npos);
 }
+
+TEST(QueryCookie, LegacySetHeadersCannotSetCookies) {
+    for (const std::string& line : {std::string("Set-Cookie: sid=evil"), std::string("set-cookie: sid=evil"),
+                                   std::string("SET-COOKIE:sid=evil"), std::string(" Set-Cookie : sid=evil"),
+                                   std::string("Set-Cookie\t: sid=evil"), std::string("Set-Cookie\x01: sid=evil"),
+                                   std::string("Set-Cookie\r: sid=evil"), std::string("Set-Cookie\x7f: sid=evil"),
+                                   std::string("Set-Cookie\0x: sid=evil", 22), std::string("Set-Cookie\x0b junk: sid=evil")}) {
+        Query q;
+        EXPECT_FALSE(q.setHeaders(line)) << line;
+        EXPECT_FALSE(q.setHeaders(HEADERS{"X-Ok: 1", line})) << line;
+        q.send("ok");
+        const std::string head = q.takeData().head;
+        EXPECT_EQ(head.find("evil"), std::string::npos) << line;
+        EXPECT_EQ(head.find("X-Ok"), std::string::npos) << line;
+    }
+}
+
+TEST(QueryCookie, LegacySetHeadersStillWorks) {
+    Query q;
+    EXPECT_TRUE(q.setHeaders("X-Set-Cookie-Info: fine"));
+    EXPECT_TRUE(q.setHeaders(HEADERS{"X-A: 1", "Cookie-Policy: strict"}));
+    EXPECT_TRUE(q.setCookie(Cookie("sid", "ok")));
+    q.send("ok");
+    const std::string head = q.takeData().head;
+    EXPECT_NE(head.find("X-Set-Cookie-Info: fine\r\n"), std::string::npos);
+    EXPECT_NE(head.find("X-A: 1\r\n"), std::string::npos);
+    EXPECT_NE(head.find("Cookie-Policy: strict\r\n"), std::string::npos);
+    EXPECT_EQ(count(head, "Set-Cookie: "), 1U);
+}
+
+TEST(QueryCookie, PrepareDropsRawSetCookieLines) {
+    const auto wire = utility_t::prepare("b", "text/plain", "X-A: 1\nSet-Cookie: sid=evil\nset-cookie : x=y\n");
+    EXPECT_EQ(wire.head.find("evil"), std::string::npos);
+    EXPECT_EQ(wire.head.find("x=y"), std::string::npos);
+    EXPECT_NE(wire.head.find("X-A: 1\r\n"), std::string::npos);
+}

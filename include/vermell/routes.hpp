@@ -214,8 +214,8 @@ class Query {
     [[nodiscard]] long    getTimeKey()  const noexcept;
     [[nodiscard]] string  getGuardMsg() const noexcept;
 
-    [[maybe_unused]] void    setHeaders(HEADERS) noexcept;
-    [[maybe_unused]] void    setHeaders(const string&) noexcept;
+    [[maybe_unused]] bool    setHeaders(HEADERS) noexcept;
+    [[maybe_unused]] bool    setHeaders(const string&) noexcept;
     [[maybe_unused]] void    guard(const long&, string custom_msg="") noexcept;
 
     [[nodiscard]] bool setCookie(const vermell::http::Cookie&) noexcept;

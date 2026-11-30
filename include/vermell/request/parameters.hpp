@@ -1,6 +1,7 @@
 #ifndef PARAMETERS_HPP
 #define PARAMETERS_HPP
 
+#include <algorithm>
 #include <charconv>
 #include <chrono>
 #include <string>
@@ -128,6 +129,20 @@ struct utility_t {
         return prepare(std::move(body), "application/json", "", 401);
     }
 
+    [[nodiscard]] static bool sets_cookie(const std::string_view headers) noexcept {
+        size_t pos = 0;
+        while (pos < headers.size()) {
+            const size_t eol = headers.find('\n', pos);
+            const std::string_view line = headers.substr(pos, eol == std::string_view::npos ? eol : eol - pos);
+            if (is_set_cookie_line(line))
+                return true;
+            if (eol == std::string_view::npos)
+                break;
+            pos = eol + 1;
+        }
+        return false;
+    }
+
     // Bridge for the file-rendering family, which still reports its status
     // as a string ("200", "404", ...). Unparseable input yields 0.
     [[maybe_unused]] static int toInt(const string& data) {
@@ -141,6 +156,27 @@ struct utility_t {
     }
 
 private:
+    static bool is_set_cookie_line(const std::string_view line) noexcept {
+        const size_t colon = line.find(':');
+        if (colon == std::string_view::npos)
+            return false;
+        std::string_view name = line.substr(0, colon);
+        const auto ctl = std::find_if(name.begin(), name.end(), [](const char c) {
+            return static_cast<unsigned char>(c) < 0x20 || c == 0x7f;
+        });
+        name = name.substr(0, static_cast<size_t>(ctl - name.begin()));
+        while (!name.empty() && name.front() == ' ')
+            name.remove_prefix(1);
+        while (!name.empty() && name.back() == ' ')
+            name.remove_suffix(1);
+        constexpr std::string_view target = "set-cookie";
+        return name.size() == target.size()
+            && std::equal(name.begin(), name.end(), target.begin(), [](const char a, const char b) {
+                   const char lower = (a >= 'A' && a <= 'Z') ? static_cast<char>(a + ('a' - 'A')) : a;
+                   return lower == b;
+               });
+    }
+
     // Escapes a value for embedding inside a JSON string literal: a custom
     // guard message can carry '"' or control characters and must never
     // break out of the {"message":"..."} envelope.
@@ -179,7 +215,8 @@ private:
             const std::string_view line = headers.substr(
                 pos, eol == std::string_view::npos ? eol : eol - pos);
 
-            if (const size_t colon = line.find(':'); colon != std::string_view::npos && colon > 0) {
+            if (const size_t colon = line.find(':'); colon != std::string_view::npos && colon > 0
+                && !is_set_cookie_line(line)) {
                 std::string_view value = line.substr(colon + 1);
                 if (!value.empty() && value.front() == ' ')
                     value.remove_prefix(1);

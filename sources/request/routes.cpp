@@ -86,12 +86,19 @@ void  Query::render(const string& path, const std::function<dataRender(dataRende
     last = respond(renderer.render(path, render_sec), vermell::mime::of(path));
 }
 
-void Query::setHeaders(const string& _body) noexcept {
- headers += _body + "\n";
+bool Query::setHeaders(const string& _body) noexcept {
+    if (utility_t::sets_cookie(_body))
+        return false;
+    headers += _body + "\n";
+    return true;
 }
 
-void Query::setHeaders(HEADERS box) noexcept{
-headers += box.generate();
+bool Query::setHeaders(HEADERS box) noexcept {
+    const string block = box.generate();
+    if (utility_t::sets_cookie(block))
+        return false;
+    headers += block;
+    return true;
 }
 
 long Query::getTimeKey() const noexcept {
