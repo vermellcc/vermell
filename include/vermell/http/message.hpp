@@ -682,8 +682,9 @@ namespace vermell::http {
 
         // RFC 9110 tchar: method and header names are tokens.
         static bool is_token(const std::string_view s) noexcept {
+            // CXX-C2015 is a false positive: the early return is not a redundant boolean.
             if (s.empty())
-                return false;
+                return false; // skipcq: CXX-C2015
             for (const char c : s) {
                 if (!(detail::ascii_alnum(c) || c == '!' || c == '#' || c == '$' || c == '%'
                       || c == '&' || c == '\'' || c == '*' || c == '+' || c == '-'
@@ -695,8 +696,9 @@ namespace vermell::http {
 
         // No spaces or control characters in the request target.
         static bool is_valid_target(const std::string_view target) noexcept {
+            // CXX-C2015 is a false positive: the early return is not a redundant boolean.
             if (target.empty())
-                return false;
+                return false; // skipcq: CXX-C2015
             for (const char c : target)
                 if (const auto u = static_cast<unsigned char>(c); u <= 0x20 || u == 0x7f)
                     return false;

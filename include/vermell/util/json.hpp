@@ -477,10 +477,12 @@ namespace vermell {
                 }
 
                 const std::string_view token = src_.substr(begin, pos_ - begin);
+                // CXX-W2065 below is a false positive: Json(std::int64_t) and Json(double)
+                // are exact overloads, nothing converts to bool (see JsonUnit.ZeroNumbersStayNumbers).
                 if (!real) {
                     std::int64_t v{};
                     if (std::from_chars(token.data(), token.data() + token.size(), v).ec == std::errc{})
-                        return Json(v);
+                        return Json(v); // skipcq: CXX-W2065
                     // does not fit in int64: degrade to double below
                 }
                 double d{};
@@ -488,7 +490,7 @@ namespace vermell {
                                                  d, std::chars_format::general);
                 if (res.ec != std::errc{} || res.ptr != token.data() + token.size() || !std::isfinite(d))
                     return std::nullopt;
-                return Json(d);
+                return Json(d); // skipcq: CXX-W2065
             }
         };
 

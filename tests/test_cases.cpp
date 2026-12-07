@@ -771,9 +771,29 @@ TEST(JsonUnit, PointersDoNotBecomeBool) {
      static_assert(!std::is_constructible_v<vermell::Json, const char8_t*>);
      static_assert(!std::is_constructible_v<vermell::Json, void (*)()>);
      static_assert(!std::is_constructible_v<vermell::Json, std::unique_ptr<int>>);
-     EXPECT_TRUE(vermell::Json("x").is_string());
+     // CXX-W2065 is intended here: these lines check that char pointers become strings, not bool.
+     EXPECT_TRUE(vermell::Json("x").is_string()); // skipcq: CXX-W2065
      std::string mutable_str = "y";
-     EXPECT_TRUE(vermell::Json(mutable_str.data()).is_string());
+     EXPECT_TRUE(vermell::Json(mutable_str.data()).is_string()); // skipcq: CXX-W2065
+}
+
+TEST(JsonUnit, ZeroNumbersStayNumbers) {
+     // Guard for the CXX-W2065 suppressions in json.hpp: a zero number must not turn into bool.
+     EXPECT_TRUE(vermell::Json(std::int64_t{0}).is_int());
+     EXPECT_EQ(vermell::Json(std::int64_t{0}).dump(), "0");
+     EXPECT_TRUE(vermell::Json(0.0).is_double());
+     EXPECT_FALSE(vermell::Json(0.0).is_bool());
+
+     const auto zero = vermell::Json::parse("0");
+     ASSERT_TRUE(zero.has_value());
+     EXPECT_TRUE(zero->is_int());
+     EXPECT_FALSE(zero->is_bool());
+     EXPECT_EQ(zero->dump(), "0");
+
+     const auto zero_real = vermell::Json::parse("0.0");
+     ASSERT_TRUE(zero_real.has_value());
+     EXPECT_TRUE(zero_real->is_double());
+     EXPECT_FALSE(zero_real->is_bool());
 }
 
 TEST(JsonUnit, BoolLikeValuesStillBecomeBool) {
@@ -785,8 +805,8 @@ TEST(JsonUnit, BoolLikeValuesStillBecomeBool) {
 }
 
 TEST(JsonUnit, EscapesStrings) {
-     EXPECT_EQ(vermell::Json("a\"b\\c").dump(), R"("a\"b\\c")");
-     EXPECT_EQ(vermell::Json("line\nnext\ttab").dump(), R"("line\nnext\ttab")");
+     EXPECT_EQ(vermell::Json("a\"b\\c").dump(), R"("a\"b\\c")"); // skipcq: CXX-W2065
+     EXPECT_EQ(vermell::Json("line\nnext\ttab").dump(), R"("line\nnext\ttab")"); // skipcq: CXX-W2065
      // remaining control chars become \u00XX
      EXPECT_EQ(vermell::Json(string("x\1y", 3)).dump(), R"("x\u0001y")");
 }

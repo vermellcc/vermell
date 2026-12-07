@@ -101,7 +101,8 @@ namespace vermell {
     Environment& environment_instance();
 
     // Node.js-style global: vermell::environment.get(...)
-    inline Environment& environment = environment_instance();
+    // Mutable by design (CXX-W2009): it is the public entry point to the process environment.
+    inline Environment& environment = environment_instance(); // skipcq: CXX-W2009
 
 } // namespace vermell
 
