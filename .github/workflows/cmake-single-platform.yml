@@ -75,3 +75,37 @@ jobs:
         UBSAN_OPTIONS: print_stacktrace=1
         VERMELL_REQUIRE_SINGLE_BYTE_LOCALE: "1"
       run: ctest -C ${{ matrix.build }} --output-on-failure
+
+  build-test-tls:
+    name: gcc-debug-tls-openssl
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Debian 13 ships OpenSSL 3.5; the Ubuntu runner image still has 3.0.
+    container: debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        persist-credentials: false
+
+    - name: Install dependencies
+      env:
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        apt-get update
+        apt-get install -y --no-install-recommends cmake g++ make libgtest-dev libcurl4-openssl-dev libssl-dev
+
+    - name: Configure CMake
+      env:
+        CXX: g++
+      run: cmake -B build -DCMAKE_BUILD_TYPE=Debug -DTESTING=ON -DVERMELL_TLS=ON
+
+    - name: Build
+      run: cmake --build build -j2
+
+    - name: Test
+      working-directory: build
+      env:
+        ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
+        UBSAN_OPTIONS: print_stacktrace=1
+      run: ctest --output-on-failure --no-tests=error

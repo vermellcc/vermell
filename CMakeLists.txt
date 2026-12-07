@@ -65,6 +65,23 @@ if (TESTING)
 
 endif ()
 
+option(VERMELL_TLS "Build the vermell_tls target (requires OpenSSL 3.5 or newer)" OFF)
+if (VERMELL_TLS)
+    find_package(OpenSSL 3.5 REQUIRED COMPONENTS SSL Crypto)
+    # Older FindOpenSSL modules cannot parse 3.x headers and leave the version empty, which passes the check above.
+    if (NOT OPENSSL_VERSION OR OPENSSL_VERSION VERSION_LESS 3.5)
+        message(FATAL_ERROR "VERMELL_TLS requires OpenSSL 3.5 or newer (detected: '${OPENSSL_VERSION}')")
+    endif ()
+    add_library(vermell_tls INTERFACE)
+    target_link_libraries(vermell_tls INTERFACE vermell OpenSSL::SSL OpenSSL::Crypto)
+
+    if (TESTING)
+        add_executable(tls_tests tests/tls_capabilities_tests.cpp)
+        target_link_libraries(tls_tests PRIVATE vermell_tls GTest::gtest_main)
+        gtest_discover_tests(tls_tests)
+    endif ()
+endif ()
+
 option(VERMELL_FUZZ "Build the libFuzzer harnesses for the parsers" OFF)
 if(VERMELL_FUZZ)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
