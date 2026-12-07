@@ -30,7 +30,7 @@ option(TESTING "Enable testing" OFF)
 if (TESTING)
 
     enable_testing()
-    add_executable(main tests/test_cases.cpp tests/cookie_tests.cpp)
+    add_executable(main tests/test_cases.cpp tests/cookie_tests.cpp tests/base64url_tests.cpp)
     target_link_libraries(
             main
             vermell
@@ -87,7 +87,7 @@ if(VERMELL_FUZZ)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         message(FATAL_ERROR "VERMELL_FUZZ requires Clang (libFuzzer)")
     endif()
-    foreach(fuzzer message json multipart cookie)
+    foreach(fuzzer message json multipart cookie base64url)
         add_executable(fuzz_${fuzzer} tests/fuzz/${fuzzer}_fuzz.cpp)
         target_include_directories(fuzz_${fuzzer} PRIVATE "${CMAKE_SOURCE_DIR}/include")
         target_compile_options(fuzz_${fuzzer} PRIVATE -fsanitize=fuzzer,address,undefined)
