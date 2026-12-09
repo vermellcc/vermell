@@ -72,12 +72,14 @@ if (VERMELL_TLS)
     if (NOT OPENSSL_VERSION OR OPENSSL_VERSION VERSION_LESS 3.5)
         message(FATAL_ERROR "VERMELL_TLS requires OpenSSL 3.5 or newer (detected: '${OPENSSL_VERSION}')")
     endif ()
-    add_library(vermell_tls INTERFACE)
-    target_link_libraries(vermell_tls INTERFACE vermell OpenSSL::SSL OpenSSL::Crypto)
+    # Sources live outside sources/ so the core library never compiles or links OpenSSL.
+    # The public headers of vermell_tls do not include OpenSSL either.
+    add_library(vermell_tls tls/jwt.cpp)
+    target_link_libraries(vermell_tls PUBLIC vermell PRIVATE OpenSSL::Crypto)
 
     if (TESTING)
-        add_executable(tls_tests tests/tls_capabilities_tests.cpp)
-        target_link_libraries(tls_tests PRIVATE vermell_tls GTest::gtest_main)
+        add_executable(tls_tests tests/tls_capabilities_tests.cpp tests/jwt_tests.cpp)
+        target_link_libraries(tls_tests PRIVATE vermell_tls OpenSSL::SSL OpenSSL::Crypto GTest::gtest_main)
         gtest_discover_tests(tls_tests)
     endif ()
 endif ()
@@ -93,6 +95,14 @@ if(VERMELL_FUZZ)
         target_compile_options(fuzz_${fuzzer} PRIVATE -fsanitize=fuzzer,address,undefined)
         target_link_options(fuzz_${fuzzer} PRIVATE -fsanitize=fuzzer,address,undefined)
     endforeach()
+    if(VERMELL_TLS)
+        # Built from source (not linked to vermell_tls) so the JWT code carries the coverage instrumentation.
+        add_executable(fuzz_jwt tests/fuzz/jwt_fuzz.cpp tls/jwt.cpp)
+        target_include_directories(fuzz_jwt PRIVATE "${CMAKE_SOURCE_DIR}/include")
+        target_link_libraries(fuzz_jwt PRIVATE OpenSSL::Crypto)
+        target_compile_options(fuzz_jwt PRIVATE -fsanitize=fuzzer,address,undefined)
+        target_link_options(fuzz_jwt PRIVATE -fsanitize=fuzzer,address,undefined)
+    endif()
 endif()
 
 include(GNUInstallDirs)
@@ -100,7 +110,9 @@ install(TARGETS vermell
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/include/vermell" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+# jwt.hpp needs vermell_tls, which is not packaged yet: do not ship a header nothing can link.
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/include/vermell" DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+        PATTERN "jwt.hpp" EXCLUDE)
 install(FILES "${CMAKE_SOURCE_DIR}/README.md" DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/doc/vermell)
 
 
